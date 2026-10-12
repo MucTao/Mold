@@ -3,43 +3,35 @@
 package org.muc.network
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.muc.network.retry.Trigger
 
 interface Incomplete
 
 sealed class DataResult<out T>(
     val shouldLoad: Boolean,
-    open val trigger: Trigger?,
     private val value: T?,
 ) {
     open operator fun invoke(): T? = value
-    suspend fun retry() = trigger?.retry()
-    fun retry(scope: CoroutineScope) = scope.launch { retry() }
 }
 
-data class DataSuccess<out T>(private val value: T, override val trigger: Trigger? = null) :
-    DataResult<T>(shouldLoad = false, trigger = trigger, value = value), Incomplete {
+data class DataSuccess<out T>(private val value: T) :
+    DataResult<T>(shouldLoad = false, value = value), Incomplete {
     override operator fun invoke(): T = value
 }
 
-data class DataEmpty<out T>(override val trigger: Trigger? = null) :
-    DataResult<T>(shouldLoad = false, trigger = trigger, value = null), Incomplete
+data class DataEmpty<out T>(val load: Boolean = false) : DataResult<T>(shouldLoad = load, value = null), Incomplete
 
-data class DataFail<out T>(val error: Throwable? = null, override val trigger: Trigger? = null) :
-    DataResult<T>(shouldLoad = true, trigger = trigger, value = null), Incomplete {
-    constructor(msg: String, trigger: Trigger? = null) : this(IllegalStateException(msg), trigger)
+data class DataFail<out T>(val error: Throwable? = null) :
+    DataResult<T>(shouldLoad = true, value = null), Incomplete {
+    constructor(msg: String) : this(IllegalStateException(msg))
 }
 
 inline fun <T, R> DataResult<T>.map(transform: (T) -> R): DataResult<R> {
     return when (this) {
-        is DataEmpty<T> -> DataEmpty(this.trigger)
-        is DataFail<T> -> DataFail(this.error, this.trigger)
-        is DataSuccess<T> -> DataSuccess(transform(this()), this.trigger)
+        is DataEmpty<T> -> DataEmpty()
+        is DataFail<T> -> DataFail(this.error)
+        is DataSuccess<T> -> DataSuccess(transform(this()))
     }
 }
 

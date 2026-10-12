@@ -58,9 +58,9 @@ inline fun <T, R> DataFlowResult<T>.map(transform: (T) -> R): DataFlowResult<R> 
 
 inline fun <T, R> DataFlowResult<T>.asResult(transform: (T) -> R): DataResult<R> {
     return when (this) {
-        is DataFlowFail<T> -> DataFail(this.error, this.trigger)
-        is DataFlowSuccess<T> -> DataSuccess(transform(this()), this.trigger)
-        else -> DataEmpty(this.trigger)
+        is DataFlowFail<T> -> DataFail(this.error)
+        is DataFlowSuccess<T> -> DataSuccess(transform(this()))
+        else -> DataEmpty()
     }
 }
 
@@ -148,7 +148,7 @@ fun <T> T?.asDataFlowResult(trigger: Trigger): DataFlowResult<T> {
     return when (this) {
         null -> DataFlowEmpty(trigger)
         is List<*> if this.isEmpty() -> DataFlowEmpty(trigger)
-        else -> DataFlowSuccess(this,trigger)
+        else -> DataFlowSuccess(this, trigger)
     }
 }
 
