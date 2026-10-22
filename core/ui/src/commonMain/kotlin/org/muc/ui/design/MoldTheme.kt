@@ -37,7 +37,7 @@ private val MoldDeckShapes = Shapes(
 expect fun dynamicColor(darkTheme: Boolean): ColorScheme?
 
 /**
- * ADB Deck 应用的根主题。
+ * 应用的根主题。
  *
  * 使用自定义颜色、排版和圆角包装 [MaterialTheme]。
  * 支持浅色和深色主题；切换通过参数 [isDarkTheme] 进行，
@@ -67,6 +67,48 @@ fun MoldTheme(
     ) {
         MaterialTheme(
             colorScheme = dynamicColor ?: rememberDynamicColorScheme(seedColor = seedColor, isDark = isDarkTheme),
+            typography = MoldTypography,
+            shapes = MoldDeckShapes,
+        ) {
+            Surface(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize()) {
+                    content()
+                    ToastHost(contentAlignment = toastAlignment, content = toastContent)
+                    SnackBarHost(contentAlignment = snackbarAlignment, content = snackbarContent)
+                }
+            }
+        }
+    }
+}
+
+
+/**
+ * 应用的根主题。
+ *
+ * 使用自定义颜色、排版和圆角包装 [MaterialTheme]。
+ *
+ * @param colorTheme 主题色。
+ * @param content     应用主题的内容。
+ */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+@Composable
+fun MoldTheme(
+    colorTheme: ColorScheme,
+    isDarkTheme: Boolean = isSystemInDarkTheme(),
+    toastAlignment: Alignment = BiasAlignment(0f, .7f),
+    toastContent: @Composable (ToastData) -> Unit = { ToastItem(it) },
+    snackbarAlignment: Alignment = Alignment.BottomEnd,
+    snackbarContent: @Composable (SnackbarData) -> Unit = { SnackBar(contentAlignment = snackbarAlignment, bar = it) },
+    content: @Composable () -> Unit,
+) {
+    val semanticColors = if (isDarkTheme) DarkMoldSemanticColors else LightMoldSemanticColors
+    val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
+    CompositionLocalProvider(
+        LocalMoldSemanticColors provides semanticColors,
+        LocalWindowWidthType provides windowAdaptiveInfo.windowSizeClass.windowWidthType(),
+    ) {
+        MaterialTheme(
+            colorScheme = colorTheme,
             typography = MoldTypography,
             shapes = MoldDeckShapes,
         ) {

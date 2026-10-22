@@ -1,4 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -56,7 +58,7 @@ publishing {
             from(components["kotlin"])
             groupId = libs.versions.groupId.get() + ".Mold"
             artifactId = "eventBus"
-            version = libs.versions.mold.version.get()
+            version = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
         }
     }
     repositories {

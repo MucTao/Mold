@@ -1,873 +1,385 @@
-﻿# Mold UI
+# Mold UI
 
-## SDK 基本信息
+`core/ui` 是 Compose Multiplatform 界面模块，提供主题、通用表单与选择控件、动作对话框、Toast/Snackbar、Navigation3 状态封装、图片、Compose 内容截图和平台相机接口。本文以当前源码和 Gradle 配置为准；公共代码位于 `src/commonMain/kotlin/org/muc/ui`，平台实现位于 `androidMain`、`jvmMain` 和 `iosMain`。
 
-| 项目 | 内容 |
+## 接入与构建
+
+| 项目 | 当前配置 |
 | --- | --- |
-| 名称 | Mold UI（`ui`） |
-| 用途 | 基于 Compose Multiplatform 的企业级 UI 组件库：统一主题体系、按钮/输入/弹窗/选择器等通用组件、反馈系统、导航与相机/截图等能力 |
-| 语言 / 平台 | Kotlin Multiplatform（Android / iOS / Desktop-JVM），Compose Multiplatform 1.11.1 |
-| 包管理器与安装命令 | Gradle（Maven / JitPack），详见[安装](#3-安装) |
-| 当前版本 | `1.1.22` |
-| License | MIT <!-- TODO: 待确认 —— 仓库内暂未发现 LICENSE 文件，发布前请补充并核对许可证文本 --> |
-| 目标读者 | 使用 Compose Multiplatform 构建界面、需要统一主题与组件库的 UI 工程师 |
+| Gradle 项目 | `:core:ui` |
+| 发布脚本坐标 | `com.github.MucTao.Mold:ui:2026.9.22` |
+| Kotlin / Compose Multiplatform | `2.4.10` / `1.11.1` |
+| Material3 / Navigation3 | `1.11.0-alpha07` / `1.1.1` |
+| Android 插件 / compileSdk / minSdk | `com.android.kotlin.multiplatform.library` `9.3.1` / `37` / `21` |
+| Android 字节码目标 | JVM `11` |
+| 仓库 Gradle Wrapper | `9.7.1` |
+| 默认目标 | `isOnlyAndroid = "true"`，仅 Android |
+| 可选目标 | `isOnlyAndroid=false` 且环境变量 `JITPACK` 不为 `true` 时启用 JVM、`iosArm64`、`iosSimulatorArm64`；未配置 JS/Wasm |
 
-> 坐标：`com.github.MucTao.Mold:ui:1.1.22`
+配置来源：[版本目录](../../gradle/libs.versions.toml)、[模块构建脚本](build.gradle.kts)。以上是本仓库当前配置，不等于其他版本的最低兼容承诺。Android 字节码目标不是运行 Gradle 的 JDK 要求。
 
----
-
-## 目录
-
-1. [简介与特性](#1-简介与特性)
-2. [环境要求](#2-环境要求兼容性矩阵表格)
-3. [安装](#3-安装)
-4. [快速开始](#4-快速开始含最小可运行示例--预期输出)
-5. [核心概念](#5-核心概念)
-6. [配置说明](#6-配置说明表格字段类型必填默认值说明)
-7. [API 参考](#7-api-参考)
-8. [错误码表](#8-错误码表)
-9. [常见场景示例](#9-常见场景示例至少-3-个认证分页批量错误处理)
-10. [常见问题 FAQ](#10-常见问题-faq至少-5-条)
-11. [版本与变更](#11-版本与变更)
-12. [License](#12-license)
-
----
-
-## 1. 简介与特性
-
-**Mold UI** 是 Mold 生态的 Compose Multiplatform 组件库，目标是"开箱即用的统一视觉与交互"。它提供：
-
-- **统一主题体系**：`MoldTheme` 一键注入色彩（Material You 动态取色）、排版、圆角与语义色，并内置全局 Toast / Snackbar 宿主。
-- **完整组件族**：
-  - 按钮：`MoldFilledButton` / `MoldOutlinedButton` / `MoldPlainButton`（含图标、加载态、尺寸体系）；
-  - 输入：填充 / 轮廓 / 朴素三种文本输入，下拉选择、自动补全、树形选择、紧凑搜索框；
-  - 弹层：`MoldAlertDialog`、`MoldBanner`、`ConfirmDialog`、`FullScreenSheet`、Tooltip；
-  - 选择：分段按钮、分割按钮、菜单按钮、多选、多选清单、树勾选；
-  - 反馈：`FeedbackManager`（Toast + Snackbar 统一队列）、`ActionManager`（可撤销动作）；
-  - 状态：`LoadingView` / `EmptyView` / `ErrorView`；
-  - 时间：时间范围选择、日排期选择、`DayScheduleChart` 排期图、日期时间拾取。
-- **增强能力**：`Navigator` + `NavigationState`（Navigation3 封装）、`CameraManager`（拍照/录像）、`CaptureController`（截图）、颜色选择器、拖拽悬浮、图片加载封装（Coil）、自适应窗口宽度。
-- **跨平台一致**：同一套代码覆盖 Android / iOS / Desktop；相机、截图等平台能力通过 `expect/actual` 隔离。
-
----
-
-## 2. 环境要求（兼容性矩阵表格）
-
-| 项目 | 要求 |
-| --- | --- |
-| Kotlin | ≥ 2.4.10 |
-| Android compileSdk | 37 |
-| Android minSdk | 21 |
-| JVM 目标 | 11 |
-| Compose Multiplatform | 1.11.1（ui / foundation / material3 1.11.0-alpha07 / runtime） |
-| Material Icons Extended | 1.7.3 |
-| Navigation3 | 1.1.1 |
-| Coil（图片加载） | 3.5.0（compose + network-ktor3） |
-| material-kolor（动态取色） | 5.0.0 |
-| CameraX（Android 相机） | 1.5.0 |
-| reorderable（拖拽排序） | 3.1.0 |
-| Ktor | 3.5.2 |
-
-**平台目标矩阵**：
-
-| 平台 | 支持 | 平台差异说明 |
-| --- | --- | --- |
-| Android | ✅ | 相机 CameraX、MoldImage 走 Coil/本地、CaptureController 走 View 截图 |
-| iOS（iosArm64 / iosSimulatorArm64） | ✅ | 相机走 iOS API、MoldImage 走 iOS 实现 |
-| Desktop（JVM） | ✅ | 相机能力受限（`CameraManager.jvm`）、截图走 AWT |
-| Web（Wasm/JS） | ❌ | 当前未配置 |
-
----
-
-## 3. 安装
-
-### 3.1 配置仓库
+在 Mold 工程内使用源码依赖：
 
 ```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://www.jitpack.io") }
+// 消费模块 build.gradle.kts
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core:ui"))
+        }
     }
 }
 ```
 
-### 3.2 声明依赖
+外部工程也可纳入该源码目录：
 
 ```kotlin
-dependencies {
-    implementation("com.github.MucTao.Mold:ui:1.1.22")
-}
+// settings.gradle.kts；按本机路径调整
+include(":mold-ui")
+project(":mold-ui").projectDir = file("../Mold/core/ui")
 ```
 
-### 3.3 本地仓库（可选）
+然后在消费模块写 `implementation(project(":mold-ui"))`。该模块构建脚本使用根工程版本目录中的 `libs.plugins.*`、`libs.versions.*`、`libs.*` 别名；外部工程必须提供对应别名，或调整脚本中的插件和依赖声明。Mold 的 shared 项目直接使用 `implementation(project(":core:ui"))`，不依赖其他 Mold core 模块。
+
+模块发布脚本写入 `F:/Android/WorkSpace/repo`。发布配置坐标为 `com.github.MucTao.Mold:ui:2026.9.22`，但仓库现有 Android Gradle module 元数据的 `available-at` 指向 `../../ui-android/unspecified/ui-android-unspecified.module`，该相对地址解析后的文件不存在；实际文件位于 `repo/Mold/core/ui-android/unspecified`。因此现有 Maven 元数据不能证明坐标可以直接解析，产物也可能落后于源码。优先用源码接入。发布修复后再配置 Maven 仓库并在消费工程以 `dependencyInsight` 等命令验证平台变体。JitPack 虽在仓库配置中出现，本说明未验证远程工件是否存在。
+
+依赖范围：Navigation3 UI、adaptive-navigation3、lifecycle-viewmodel-navigation3、reorderable 通过 `api` 暴露；Compose、coroutines、datetime、Coil、MaterialKolor 等是 `implementation`。消费者直接使用这些库的类型时应显式声明对应依赖。Coil 版本为 `3.5.0`，Ktor `3.5.2`，CameraX `1.5.0`。
+
+## 主题与快速开始
+
+消费项目在已有 Activity、ComposeWindow 或 iOS Compose 宿主中调用自己的 `@Composable`：
 
 ```kotlin
-repositories {
-    maven { url = uri("F:/Android/WorkSpace/repo") }
-}
-```
-
-> 提示：模块 `api` 暴露了 Navigation3 / material3-adaptive / lifecycle-viewmodel-navigation3 / reorderable，使用方可直接使用这些 API。
-
----
-
-## 4. 快速开始（含最小可运行示例 + 预期输出）
-
-### 4.1 最小应用骨架
-
-```kotlin
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.muc.ui.buttons.MoldButtonSize
+import org.muc.ui.action.feedback.FeedBackType
+import org.muc.ui.action.feedback.FeedbackManager
 import org.muc.ui.buttons.MoldFilledButton
 import org.muc.ui.design.MoldTheme
-
-@Composable
-fun App() {
-    MoldTheme {                       // 自动注入主题 + Toast/Snackbar 宿主
-        MoldFilledButton(
-            text = "点击我",
-            onClick = { println("按钮被点击") },
-            size = MoldButtonSize.MEDIUM,
-        )
-    }
-}
-```
-
-### 4.2 主题切换（深色/动态取色）
-
-```kotlin
-@Composable
-fun ThemedApp() {
-    var dark by remember { mutableStateOf(false) }
-    MoldTheme(
-        seedColor = MoldBlue,          // 种子色
-        isDynamic = true,              // 启用 Material You 动态取色（受支持平台）
-        isDarkTheme = dark,            // 深浅色
-        toastAlignment = Alignment.BottomCenter,
-    ) {
-        // 业务内容
-        Switch(checked = dark, onCheckedChange = { dark = it })
-    }
-}
-```
-
-### 4.3 预期输出
-
-- 页面渲染出主题化按钮，点击控制台输出 `按钮被点击`；
-- 主题切换开关时，按钮/背景颜色随种子色与明暗模式变化；
-- 调用 `FeedbackManager.showToast("...")` 时，Toast 出现在 `MoldTheme` 底部宿主。
-
----
-
-## 5. 核心概念
-
-### 5.1 主题体系（`org.muc.ui.design`）
-
-```text
-MoldTheme
- ├─ ColorScheme：Material You（rememberDynamicColorScheme / dynamicColor）
- ├─ MoldSemanticColors：业务语义色（LocalMoldSemanticColors）
- ├─ Typography：MoldTypography
- ├─ Shapes：MoldCornerRadius（XSMALL..XLARGE）
- ├─ WindowWidthType：自适应窗口宽度（LocalWindowWidthType）
- └─ 全局宿主：ToastHost + SnackBarHost
-```
-
-- `MoldTheme` 是应用的根主题，所有组件默认跟随其语义色/圆角/排版。
-- 组件内部通过 `MoldTheme.colors` / `MoldTheme.typography` / `MoldTheme.shapes` / `MoldTheme.windowWidthType` 访问上下文资源。
-
-### 5.2 反馈系统（`org.muc.ui.action.feedback`）
-
-- `FeedbackManager`：进程内单例，管理 Toast 队列与 Snackbar 状态。`showToast(message, type, duration)` 入队（最多同时 3 条，超出移除最旧）；`showSnackbar(message, type, actionLabel, onAction, duration)` 展示可交互 Snackbar。
-- `FeedBackType`：`PRIMARY / INFO / SUCCESS / ERROR / WARNING`。
-- `ToastHost` / `SnackBarHost`：由 `MoldTheme` 自动挂载，无需手动添加。
-
-### 5.3 动作系统（`org.muc.ui.action`）
-
-- `ActionManager`：管理可撤销/可确认动作（如删除、覆盖确认），`ActionView` 渲染动作请求弹窗。
-- `Action` 密封类 + `BaseActionState`：定义动作内容（`msg` 为 `@Composable () -> String`，支持富文本/多语言）。
-
-### 5.4 导航（`org.muc.ui.navigation`）
-
-- 基于 JetBrains `Navigation3`：`NavKey` 作为目的地标识（如 `object Home : NavKey`，需 `@Serializable` 并注册多态 Serializer 以支持状态恢复）。
-- `rememberNavigationState(startKey, topLevelKeys, serializers)` 创建导航状态；`Navigator(state, onNavigateToRestrictedKey, isLoggedIn)` 封装导航动作（含登录拦截）。
-- `EntryProviderInstaller` / `baseEntryProvider` 将 `NavKey` 映射为 `NavEntry`（页面）。
-
-### 5.5 相机与截图（`org.muc.ui.camera` / `org.muc.ui.snapshot`）
-
-- `createCameraManager()`（expect/actual）：`Preview()` 预览、`takePhoto` / `startRecording` / `stopRecording` / `release`。
-- `rememberCaptureController()` + `Modifier.capture(controller)`：截取视图为位图，`ImageBitmap.toBase64(quality)` 导出。
-
----
-
-## 6. 配置说明（表格：字段/类型/必填/默认值/说明）
-
-### 6.1 `MoldTheme`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- | --- |
-| `seedColor` | `Color` | 否 | `MoldBlue` | 动态取色种子色 |
-| `isDynamic` | `Boolean?` | 否 | `null` | `true` 启用平台动态取色；`null` 不使用 |
-| `isDarkTheme` | `Boolean` | 否 | `isSystemInDarkTheme()` | 深色模式 |
-| `toastAlignment` | `Alignment` | 否 | `BiasAlignment(0f, .7f)` | Toast 宿主对齐位置 |
-| `toastContent` | `@Composable (ToastData) -> Unit` | 否 | `ToastItem(it)` | Toast 自定义渲染 |
-| `snackbarAlignment` | `Alignment` | 否 | `Alignment.BottomEnd` | Snackbar 宿主对齐位置 |
-| `snackbarContent` | `@Composable (SnackbarData) -> Unit` | 否 | `SnackBar(...)` | Snackbar 自定义渲染 |
-| `content` | `@Composable () -> Unit` | 是 | — | 业务内容 |
-
-### 6.2 `FeedbackManager`
-
-| 方法/字段 | 参数 | 默认值 | 说明 |
-| --- | --- | --- | --- |
-| `showToast` | `message: String, type: FeedBackType, duration: Duration` | `INFO`, `2.seconds` | 弹 Toast（队列最多 3 条） |
-| `showSnackbar` | `message, type, actionLabel, onAction, duration` | `INFO`, `null`, `null`, `null` | 弹 Snackbar；`duration=null` 不自动消失 |
-| `toasts` | — | — | 当前 Toast 列表（只读） |
-| `snackbar` | — | — | 当前 Snackbar（只读） |
-| `dismissSnackbar` | — | — | 手动关闭 Snackbar |
-
-### 6.3 `Navigator`
-
-| 参数 | 类型 | 必填 | 说明 |
-| --- | --- | --- | --- |
-| `state` | `NavigationState` | 是 | 导航状态 |
-| `onNavigateToRestrictedKey` | `(NavKey?) -> NavKey` | 是 | 未登录时跳转的登录页 key |
-| `isLoggedIn` | `() -> Boolean` | 是 | 登录态判定 |
-
-### 6.4 通用组件默认值速查
-
-| 组件 | 关键默认值 |
-| --- | --- |
-| `MoldFilledButton` / `MoldOutlinedButton` / `MoldPlainButton` | `type = MoldButtonType.PRIMARY`，`size = MoldButtonSize.MEDIUM` |
-| `MoldFilledTextField` / `MoldOutlinedTextField` / `MoldPlainTextField` | `type = PRIMARY`，`size = MEDIUM`，`cornerRadius = MEDIUM`，`singleLine = true` |
-| `MoldSingleSegmentedButtons` | `size = MEDIUM`，`cornerRadius = MEDIUM` |
-| `MoldSplitButton` | `size = MEDIUM` |
-| `MoldBanner` | 见 `MoldBannerType`（INFO/SUCCESS/WARNING/ERROR 等） |
-| `MoldSectionCard` | `titleColor = colorScheme.primary`，`titleTextStyle = labelSmall` |
-| `CompactTextField` | 无建议词时用 `MoldOutlinedTextField`，有建议词时用 `MoldOutlinedAutocompleteTextField` |
-
----
-
-## 7. API 参考
-
-包结构：`org.muc.ui.*`（全部组件均以 `Mold` 前缀命名，保持命名一致性）
-
-### 7.1 设计体系（`org.muc.ui.design`）
-
-#### `MoldTheme`
-
-```kotlin
-@Composable
-fun MoldTheme(
-    seedColor: Color = MoldBlue,
-    isDynamic: Boolean? = null,
-    isDarkTheme: Boolean = isSystemInDarkTheme(),
-    toastAlignment: Alignment = BiasAlignment(0f, .7f),
-    toastContent: @Composable (ToastData) -> Unit = { ToastItem(it) },
-    snackbarAlignment: Alignment = Alignment.BottomEnd,
-    snackbarContent: @Composable (SnackbarData) -> Unit = { SnackBar(contentAlignment = snackbarAlignment, bar = it) },
-    content: @Composable () -> Unit,
-)
-```
-
-根主题。内部使用 `MoldTheme.colors` / `MoldTheme.typography` / `MoldTheme.shapes` / `MoldTheme.windowWidthType` 提供上下文。
-
-| 对象成员 | 说明 |
-| --- | --- |
-| `MoldTheme.colors` | 语义色（`LocalMoldSemanticColors.current`，`MoldSemanticColors`） |
-| `MoldTheme.colorScheme` / `typography` / `shapes` | 透传 MaterialTheme |
-| `MoldTheme.windowWidthType` | 窗口宽度类型（`WindowWidthType`：COMPACT/MEDIUM/EXPANDED 等，含 `col` 网格数） |
-
-#### `MoldCornerRadius`
-
-```kotlin
-enum class MoldCornerRadius(val value: Dp, val shape: CornerBasedShape)
-```
-
-取值：`XSMALL / SMALL / MEDIUM / LARGE / XLARGE`，每个值同时携带 Dp 与 `CornerBasedShape`，可传给组件的 `cornerRadius` 参数。
-
-#### 颜色工具扩展（`MoldColors.kt`）
-
-```kotlin
-fun Color.lighten(ratio: Float): Color
-fun Color.darken(ratio: Float): Color
-fun Color.harmonizeWith(other: Color, matchSaturation: Boolean = false): Color
-fun Color.rand(other: Color, matchSaturation: Boolean = false): Color
-fun randomVividColor(): Color
-fun stableRandomColor(seed: Int): Color
-fun Color.adapterIsDark(ratio: Float, isDark: Boolean?): Color
-```
-
-#### 其他
-
-| 成员 | 说明 |
-| --- | --- |
-| `object Dimensions` | 统一间距/图标尺寸常量 |
-| `object MoldTypography` | 排版体系 |
-| `class CornerLineShape` | 拐角连线形状 |
-| `enum class WindowWidthType(val col: Int)` | 窗口宽度类型（含网格列数） |
-| `object MoldCommonStringRes` | 公共字符串资源（i18n） |
-
-### 7.2 按钮（`org.muc.ui.buttons`）
-
-```kotlin
-@Composable
-fun MoldFilledButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    loading: Boolean = false,
-    size: MoldButtonSize = MoldButtonSize.MEDIUM,
-    cornerRadius: MoldCornerRadius = MoldCornerRadius.MEDIUM,
-    leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null,
-    contentDescription: String? = null,
-)
-
-@Composable
-fun MoldOutlinedButton(/* 同 MoldFilledButton 参数结构 */)
-
-@Composable
-fun MoldPlainButton(/* 同 MoldFilledButton 参数结构 */)
-```
-
-| 参数 | 说明 |
-| --- | --- |
-| `text` | 按钮文本 |
-| `onClick` | 点击回调 |
-| `enabled` | 是否可用 |
-| `loading` | 加载态（显示进度） |
-| `size` | `MoldButtonSize`：SMALL/MEDIUM/LARGE 等 |
-| `leadingIcon` / `trailingIcon` | 首尾图标 |
-| `cornerRadius` | 圆角 |
-
-**模型**：
-
-```kotlin
-enum class MoldButtonType { PRIMARY, SECONDARY, DANGER, ... }   // 按钮类型
-enum class MoldButtonSize(...)                                   // 尺寸
-```
-
-> 说明：`MoldButtonType` / `MoldButtonSize` 具体枚举值以源码 `MoldButtonsModels.kt` 为准，此处按编译产物列出类型。 <!-- TODO: 待确认 —— 枚举完整取值请以 MoldButtonsModels.kt 为准 -->
-
-### 7.3 文本输入（`org.muc.ui.textfields`）
-
-三个同构输入框（FILLED / OUTLINED / PLAIN 三种样式）：
-
-```kotlin
-@Composable
-fun MoldFilledTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String? = null,
-    type: MoldTextFieldType = MoldTextFieldType.PRIMARY,
-    size: MoldTextFieldSize = MoldTextFieldSize.MEDIUM,
-    cornerRadius: MoldCornerRadius = MoldCornerRadius.MEDIUM,
-    enabled: Boolean = true,
-    readOnly: Boolean = false,
-    singleLine: Boolean = true,
-    leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector? = null,
-    onTrailingIconClick: (() -> Unit)? = null,
-    supportingText: String? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-    keyboardActions: KeyboardActions = KeyboardActions.Default,
-)
-
-// MoldOutlinedTextField / MoldPlainTextField 签名结构一致
-```
-
-**下拉与自动补全**：
-
-```kotlin
-@Composable
-fun <T> MoldDropdownTextField(
-    value: T?,
-    options: List<MoldDropdownOption<T>>,
-    onValueSelected: (T) -> Unit,
-    /* ... 同输入框参数 */
-)
-
-@Composable
-fun MoldOutlinedAutocompleteTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    suggestions: List<MoldDropdownOption<String>>,
-    onSuggestionSelected: (String) -> Unit,
-    maxVisibleSuggestions: Int = ...,
-    /* ... */
-)
-
-@Composable
-fun CompactTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    suggestions: List<String> = emptyList(),
-    modifier: Modifier = Modifier,
-)
-```
-
-**树形选择**：`MoldTreeDropdownTextField`、`MoldTreeSelect`、`MoldTreeCheckView`、`MoldAutocompleteTreeTextFields`、`FlatTreeItem<T>`。
-
-**模型**：
-
-```kotlin
-enum class MoldTextFieldType { PRIMARY, NEUTRAL, DANGER, SUCCESS, ... }   // 颜色语义
-enum class MoldTextFieldSize(...)                                          // 尺寸
-data class MoldDropdownOption<T>(val value: T, val label: String, val enabled: Boolean = true, ...)
-data class MoldTreeDropdownOption<T>(...)
-```
-
-> 说明：枚举完整取值以 `MoldTextFieldsModels.kt` 源码为准。 <!-- TODO: 待确认 -->
-
-### 7.4 弹窗与横幅（`org.muc.ui.alertdialogs` / `org.muc.ui.banner` / `org.muc.ui.action`）
-
-```kotlin
-@Composable
-fun MoldAlertDialog(
-    title: String,
-    message: String? = null,
-    confirmAction: MoldAlertDialogAction,
-    dismissAction: MoldAlertDialogAction? = null,
-    loading: Boolean = false,
-    onDismissRequest: () -> Unit,
-    /* ... */
-)
-
-@Composable
-fun ConfirmDialog(
-    title: String,
-    message: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    confirmText: String = "确定",
-    dismissText: String = "取消",
-    /* ... */
-)
-
-@Composable
-fun MoldBanner(
-    text: String,
-    type: MoldBannerType = MoldBannerType.INFO,
-    dismissStyle: MoldBannerDismissStyle = ...,
-    onDismiss: (() -> Unit)? = null,
-    /* ... */
-)
-```
-
-- `MoldAlertDialogAction`：`data class MoldAlertDialogAction(text, onClick, enabled, ...)`。
-- `MoldBannerType`：横幅类型（INFO/SUCCESS/WARNING/ERROR 等）；`MoldBannerDismissStyle`：关闭样式。
-- `MoldBanner` 提供两个重载（带/不带操作区）。
-
-### 7.5 分段 / 分割 / 菜单按钮
-
-```kotlin
-@Composable
-fun <T> MoldSingleSegmentedButtons(
-    options: List<MoldSegmentedOption<T>>,
-    selectedValue: T,
-    onValueSelected: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    size: MoldSegmentedButtonSize = MoldSegmentedButtonSize.MEDIUM,
-    cornerRadius: MoldCornerRadius = MoldCornerRadius.MEDIUM,
-    colors: MoldSegmentedButtonColors = MoldSegmentedButtonDefaults.colors(),
-)
-
-@Composable
-fun <T> MoldSplitButton(
-    text: String,
-    onPrimaryClick: () -> Unit,
-    menuItems: List<MoldSplitMenuItem<T>>,
-    onMenuItemClick: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    size: MoldSplitButtonSize = MoldSplitButtonSize.MEDIUM,
-    /* ... */
-)
-
-@Composable
-fun <T> MoldOutlinedMenuButton(
-    text: String,
-    options: List<MoldMenuButtonOption<T>>,
-    onOptionSelected: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    size: MoldButtonSize = MoldButtonSize.MEDIUM,
-    cornerRadius: MoldCornerRadius = MoldCornerRadius.MEDIUM,
-    leadingIcon: ImageVector? = null,
-    trailingIcon: ImageVector = Icons.Outlined.KeyboardArrowDown,
-    selectedOption: T? = null,
-    showSelectedCheckmark: Boolean = false,
-    contentDescription: String? = null,
-)
-```
-
-模型：`MoldSegmentedOption<T>`、`MoldSegmentedButtonSize`、`MoldSegmentedButtonColors`、`MoldSegmentedButtonDefaults`、`MoldSplitMenuItem<T>`、`MoldSplitButtonSize`、`MoldSplitButtonColors`、`MoldSplitButtonDefaults`、`MoldMenuButtonOption<T>`。
-
-### 7.6 分区卡片 / 多选 / 状态视图
-
-```kotlin
-@Composable
-fun MoldSectionCard(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    titleUppercase: Boolean = false,
-    titleColor: Color = MaterialTheme.colorScheme.primary,
-    titleTextStyle: TextStyle = MaterialTheme.typography.labelSmall,
-    /* content: @Composable ColumnScope.() -> Unit */
-)
-
-@Composable
-fun <T> MoldMultiSelection(
-    state: MoldMultiSelectionState<T>,
-    /* ... */
-)
-
-@Composable
-fun LoadingView(modifier: Modifier = Modifier.fillMaxSize(), message: String? = null)
-@Composable
-fun EmptyView(message: String, modifier: Modifier = Modifier.fillMaxSize())
-@Composable
-fun ErrorView(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier.fillMaxSize())
-```
-
-- `MoldListCheckView`：列表勾选视图。
-- `MoldMultiSelectionState<T>`：多选状态数据类。
-
-### 7.7 反馈与动作（`org.muc.ui.action.feedback` / `org.muc.ui.action`）
-
-#### `FeedbackManager`
-
-```kotlin
-object FeedbackManager {
-    val toasts: List<ToastData>
-    val snackbar: SnackbarData?
-    fun showToast(message: String, type: FeedBackType = FeedBackType.INFO, duration: Duration = 2.seconds)
-    fun showSnackbar(message: String, type: FeedBackType = FeedBackType.INFO, actionLabel: String? = null, onAction: (() -> Unit)? = null, duration: Duration? = null)
-    fun dismissSnackbar()
-}
-
-enum class FeedBackType { PRIMARY, INFO, SUCCESS, ERROR, WARNING }
-data class ToastData(val message: String, val type: FeedBackType = FeedBackType.INFO, val duration: Duration = 2.seconds)
-data class SnackbarData(val message: String, val type: FeedBackType = FeedBackType.INFO, val actionLabel: String? = null, val onAction: (() -> Unit)? = null, val duration: Duration? = null)
-```
-
-#### `ActionManager` / `Action`
-
-```kotlin
-interface ActionManager { /* 注册/执行/撤销动作 */ }
-class ActionManagerImpl : ActionManager
-
-sealed class Action(open val msg: @Composable () -> String) { /* 具体动作子类 */ }
-interface ActionContentScope<T> { /* 动作内容 DSL */ }
-data class BaseActionState(/* 动作状态 */)
-
-@Composable
-fun ActionView(actionManager: ActionManager)
-```
-
-### 7.8 导航（`org.muc.ui.navigation`）
-
-```kotlin
-@Composable
-fun rememberNavigationState(
-    startKey: NavKey,
-    topLevelKeys: Set<NavKey>,
-    serializers: SerializersModule,
-): NavigationState
-
-class NavigationState(
-    val startKey: NavKey,
-    val topLevelStack: NavBackStack<NavKey>,
-    val subStacks: Map<NavKey, NavBackStack<NavKey>>,
-) {
-    val currentTopLevelKey: NavKey
-    val topLevelKeys: Set<NavKey>
-    val currentSubStack: NavBackStack<NavKey>
-    val currentKey: NavKey
-    val currentIsTopLevel: Boolean
-}
-
-class Navigator(
-    val state: NavigationState,
-    private val onNavigateToRestrictedKey: (targetKey: NavKey?) -> NavKey,
-    private val isLoggedIn: () -> Boolean,
-) {
-    fun navigate(key: NavKey)
-    fun goBack()
-    fun backTo(key: NavKey)
-    fun isTopLevel(key: NavKey): Boolean
-}
-
-typealias EntryProviderInstaller = EntryProviderScope<NavKey>.() -> Unit
-fun baseEntryProvider(list: Set<EntryProviderInstaller>): (NavKey) -> NavEntry<NavKey>
-fun rememberListDetailStrategy(): ListDetailSceneStrategy<NavKey>
-@Composable fun NavigationState.toEntries(entryProvider: (NavKey) -> NavEntry<NavKey>): SnapshotStateList<NavEntry<NavKey>>
-```
-
-| 方法 | 说明 |
-| --- | --- |
-| `navigate(key)` | 导航：未登录走登录拦截；目标为当前顶层则清子栈；为顶层则切换；否则压子栈 |
-| `goBack()` | 返回上一页 |
-| `backTo(key)` | 回退到指定 key（清除其上的临时页） |
-
-### 7.9 相机（`org.muc.ui.camera`）
-
-```kotlin
-interface CameraManager {
-    @Composable fun Preview(modifier: Modifier = Modifier)
-    suspend fun takePhoto(onFail: (String) -> Unit): String?
-    suspend fun startRecording(onFail: (String) -> Unit, onSuccess: (suspend () -> String) -> Unit)
-    fun stopRecording()
-    fun release()
-}
-
-expect fun createCameraManager(): CameraManager
-
-@Composable
-fun RecordButton(
-    isRecording: Boolean,
-    onClick: () -> Unit,
-    /* ... */
-)
-```
-
-### 7.10 截图（`org.muc.ui.snapshot`）
-
-```kotlin
-@Composable
-fun rememberCaptureController(): CaptureController
-fun Modifier.capture(controller: CaptureController, onDrawRecord: (() -> Unit)? = null): Modifier
-fun ImageBitmap.toBase64(quality: Int = 100): String
-```
-
-**示例**：
-
-```kotlin
-val controller = rememberCaptureController()
-Box(Modifier.capture(controller)) { /* 被截取内容 */ }
-// 触发截图后导出
-val base64 = controller.captureBitmap().toBase64()
-```
-
-> 说明：`CaptureController` 内部持有 `GraphicsLayer` 与作用域，截图调用方式以源码 `CaptureController.kt` 为准。 <!-- TODO: 待确认 -->
-
-### 7.11 颜色选择器（`org.muc.ui.colorpicker`）
-
-```kotlin
-@Composable
-fun ColorPicker(
-    color: Color,
-    onColorChange: (Color) -> Unit,
-    /* ... */
-)
-@Composable
-fun ColorPickerPopup(/* 弹出式 */)
-@Composable
-fun ColorSliderBar(/* 滑动条 */)
-@Composable
-fun HexColorTextField(value: String, onValueChange: (String) -> Unit, /* ... */)
-@Composable
-fun SaturationValuePanel(/* 饱和度/明度面板 */)
-data class ColorPickerState(/* 状态 */)
-fun Color.toHsv(): FloatArray
-fun Int.toHexColor(supportAlpha: Boolean = true): String
-```
-
-### 7.12 时间组件（`org.muc.ui.time`）
-
-```kotlin
-data class TimeRange(val start: LocalTime, val end: LocalTime)
-
-@Composable
-fun TimeRangePickerDialog(
-    /* 时间范围选择，配合 rememberTimeRangePickerDialogState() */
-)
-fun TimeRangePickerDialogState.show(range: TimeRange, index: Int = -1)
-fun TimeRangePickerDialogState.hide()
-
-data class DaySchedule(/* 排期模型 */)
-@Composable
-fun DaySchedulePickerDialog(/* 排期选择 */)
-fun DayScheduleDialogState.show(schedule: DaySchedule)
-
-@Composable
-fun DayScheduleChart(/* 排期图表 */)
-
-// org.muc.ui.time.datetime
-@Composable
-fun DateTimePicker(/* 日期时间拾取 */)
-fun LocalDateTime.Companion.now(): LocalDateTime
-fun LocalDate.Companion.now(): LocalDate
-```
-
-### 7.13 其他组件
-
-| 组件 | 包 | 说明 |
-| --- | --- | --- |
-| `DraggableContent` | `org.muc.ui.floatdrag` | `BoxScope` 内可拖拽悬浮内容 |
-| `MoldImage` | `org.muc.ui.image` | 跨平台图片加载（expect/actual，Android/桌面走 Coil 或本地实现） |
-| `MoldListCheckView` | `org.muc.ui.list` | 列表勾选视图 |
-| `FullScreenSheet` | `org.muc.ui.sheet` | 全屏底部弹层 |
-| `MoldTooltipArea` | `org.muc.ui.tooltiparea` | `expect fun MoldTooltipArea(text, modifier, content)` 悬停提示区域 |
-| `MoldMenuButtons` 系列 | `org.muc.ui.menubuttons` | 菜单按钮 |
-| `MoldSegmentedButtons` 系列 | `org.muc.ui.segmentedbuttons` | 分段选择 |
-| `MoldMultiSelection` | `org.muc.ui.selection` | 多选 |
-| `MoldAlertDialogs` 系列 | `org.muc.ui.alertdialogs` | 警告弹窗 |
-
----
-
-## 8. 错误码表
-
-**无自定义错误码。**
-
-| 失败场景 | 表现 |
-| --- | --- |
-| 未在 `MoldTheme` 内使用组件 | 部分组件访问 `MaterialTheme` 时报错或回退默认样式 |
-| 访问 `LocalNavigator` 但未提供 | 抛 `IllegalStateException("No LocalNavigator found!")` |
-| 相机初始化失败 | `takePhoto` / `startRecording` 的 `onFail: (String) -> Unit` 回调错误信息 |
-| 图片加载失败 | `MoldImage` 内部容错（显示占位） |
-
----
-
-## 9. 常见场景示例（至少 3 个：认证、分页/批量、错误处理）
-
-### 9.1 认证：登录页 + 未登录导航拦截
-
-```kotlin
-import org.muc.ui.navigation.*
-
-@Serializable
-object Login : NavKey
-@Serializable
-object Home : NavKey
-
-// 1) 构造导航
-val state = rememberNavigationState(
-    startKey = Home,
-    topLevelKeys = setOf(Home, Settings),
-    serializers = SerializersModule {
-        polymorphic(NavKey::class) {
-            subclass(Home.serializer())
-            subclass(Login.serializer())
-            subclass(Settings.serializer())
-        }
-    },
-)
-val navigator = remember {
-    Navigator(
-        state = state,
-        onNavigateToRestrictedKey = { Login },      // 未登录 -> 登录页
-        isLoggedIn = { session.isLoggedIn },
-    )
-}
-CompositionLocalProvider(LocalNavigator provides navigator) {
-    // 2) 业务页内导航
-    Button(onClick = { navigator.navigate(Profile) }) { Text("个人中心") }
-}
-```
-
-### 9.2 批量：表单校验 + 分段选择 + 多选
-
-```kotlin
-import org.muc.ui.buttons.MoldButtonSize
-import org.muc.ui.buttons.MoldFilledButton
-import org.muc.ui.segmentedbuttons.MoldSingleSegmentedButtons
-import org.muc.ui.segmentedbuttons.MoldSegmentedOption
 import org.muc.ui.textfields.MoldOutlinedTextField
-import org.muc.ui.action.feedback.FeedbackManager
 
 @Composable
-fun BatchForm() {
+fun MoldDemo() {
     var name by remember { mutableStateOf("") }
-    var level by remember { mutableStateOf("L1") }
+    MoldTheme {
+        Column(
+            Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MoldOutlinedTextField(name, { name = it }, placeholder = "姓名")
+            MoldFilledButton(
+                text = "保存",
+                enabled = name.isNotBlank(),
+                onClick = { FeedbackManager.showToast("已保存：$name", FeedBackType.SUCCESS) },
+            )
+        }
+    }
+}
+```
 
-    MoldOutlinedTextField(value = name, onValueChange = { name = it }, placeholder = "姓名")
-    MoldSingleSegmentedButtons(
-        options = listOf(
-            MoldSegmentedOption("L1", "一级"),
-            MoldSegmentedOption("L2", "二级"),
-        ),
-        selectedValue = level,
-        onValueSelected = { level = it },
+`MoldTheme` 用全屏 `Surface` 包裹页面，并自动挂载 Toast 和 Snackbar 宿主。参数默认是 `seedColor=MoldBlue`、`isDynamic=null`、`isDarkTheme=isSystemInDarkTheme()`；只有显式设 `isDynamic=true` 才尝试平台动态取色。Android 12+ 使用系统动态色，其余 Android、JVM 和 iOS 回退到 MaterialKolor 种子色方案。
+
+主题公开读取入口是 `MoldTheme.colorScheme`、`typography`、`shapes`、`semanticColors`、`windowWidthType`；没有 `MoldTheme.colors`。语义色字段为 `info/success/warning/error`。窗口类型为 `COMPACT(1)`、`MEDIUM(2)`、`EXPANDED(3)`，括号值是 `col`，只提供窗口分类，不自动切换布局。圆角 `MoldCornerRadius` 取值为 `NONE(0dp)`、`XSMALL(4dp)`、`SMALL(6dp)`、`MEDIUM(10dp)`、`LARGE(14dp)`、`XLARGE(18dp)`、`CIRCLE`。`Dimensions` 提供 4/8/12/16/24/32 dp 间距及 16/20/24/48 dp 图标尺寸。
+
+## 组件索引与状态
+
+所有通用包以 `org.muc.ui.` 开头。以下表格里的 `{Filled,Outlined,Plain}` 表示三个独立组件名。
+
+| 包 | 入口和用途 | 状态 / 模型 |
+| --- | --- | --- |
+| `buttons` | `Mold{Filled,Outlined,Plain}Button`；文本、图标、RowScope 内容重载 | `MoldButtonType`: `NEUTRAL/DANGER/SUCCESS/NORMAL/PRIMARY`；`MoldButtonSize`: `XLARGE/LARGE/MEDIUM/SMALL/XSMALL` |
+| `textfields` | `Mold{Filled,Outlined,Plain}TextField`；输入、只读、键盘、转换、图标、辅助文本 | 调用方持有 `value`；类型 `NORMAL/PRIMARY/NEUTRAL/DANGER/SUCCESS`；尺寸 `LARGE/MEDIUM/SMALL/XSMALL` |
+| `textfields` | `Mold{Filled,Outlined,Plain}DropdownTextField` | `MoldDropdownOption<T>` 列表、选中值及 `onValueSelected` |
+| `textfields` | `Mold{Filled,Outlined,Plain}AutocompleteTextField` | 可编辑文本、建议、选中回调；按 label 忽略大小写包含匹配，默认最多 20 条、菜单最大 280 dp |
+| `textfields` | `Mold{Filled,Outlined,Plain}TreeDropdownTextField` | 分层进入子节点，选择叶子并显示完整路径 |
+| `textfields` | `Mold{Filled,Outlined,Plain}AutocompleteTreeTextField` | 可搜索树建议；`onlyLeaf` 默认 true |
+| `textfields` | `CompactTextField`、`CompactTreeTextField` | 带清空图标的紧凑输入；也接受字符串建议或树建议 |
+| `textfields` | `MoldStatelessTreeSelect` | 外部持有 `expandedIds`、`checkedIds`，回调更新；父节点复选框显示三态 |
+| `textfields` / `list` | `MoldTreeCheckView` / `MoldListCheckView` | 左右穿梭选择及右侧拖动排序；数据由 `sourceList/checkList/onCheckChange` 管理 |
+| `segmentedbuttons` | `MoldSingleSegmentedButtons` / `MoldMultiSegmentedButtons` | `MoldSegmentedOption<T>`；单选值或多选 Set + 切换回调 |
+| `menubuttons` | `MoldOutlinedMenuButton` | `MoldMenuButtonOption<T>`、选项回调、可选勾选标记 |
+| `splitbuttons` | `MoldSplitButton` | 左侧主操作、右侧菜单操作；模型有旧包名，见下方 |
+| `alertdialogs` | `MoldAlertDialog` | 标题、内容插槽、确认/取消 `MoldAlertDialogAction`；busy 时默认隐藏取消并阻止外部关闭 |
+| `banner` | `MoldBanner` | `NORMAL/PRIMARY/INFO/SUCCESS/WARNING/ERROR`，有普通 Surface 和 Popup 对齐两种重载 |
+| `sectioncards` | `MoldSectionCard` | 标题、副标题、右侧操作插槽及列内容 |
+| `status` | `LoadingView` / `EmptyView` / `ErrorView` | 加载、空、错误状态；错误重试按钮可选 |
+| `selection` | `MoldMultiSelectionState<T>` | 单击、Ctrl/Cmd 切换、Shift 范围；`retainVisible/selectAll/clearSelection/onItemSelectionRequested` 返回新状态 |
+| `colorpicker` | `ColorPicker` / `ColorPickerPopup` | HSV、Hue、可选 Alpha、HEX；确认/取消回调；状态为 `ColorPickerState` |
+| `floatdrag` | `BoxScope.DraggableContent` | 拖动内容、`isDragging` 回调；默认 15 秒后吸附到左右边缘 |
+| `sheet` | `FullScreenSheet` | 全屏 ModalBottomSheet，关闭由调用方回调后移除组合 |
+| `tooltiparea` | `MoldTooltipArea` | 平台实现差异见下表 |
+| `i18n` | `MoldCommonStringRes` | 公共 Compose 字符串资源；当前资源为中文 |
+| `camera` | `CameraManager` / `RecordButton` | 平台相机生命周期与短按/长按拍摄交互，见平台章节 |
+| `snapshot` | `rememberCaptureController` / `Modifier.capture` | 捕获 Compose 图层并转 ImageBitmap、PNG bytes 或 Base64 |
+| `image` | `MoldImage` / `MoldSubImage` | Coil 图片、加载/错误占位、可选提取主题色 |
+| `time` / `time.datetime` | 时段、日排期及日期时间对话框 | 真实包名和示例见时间章节 |
+
+按钮和文本框默认 `PRIMARY/MEDIUM/MEDIUM`（type/size/cornerRadius）。按钮 `loading=true` 会屏蔽点击。按钮文本为 null 或空白时是图标按钮，应传 `contentDescription`。三种组件族有各自 enum，不可混用。
+
+`MoldDropdownOption<T>(value,label,key=value.toString(),enabled=true)` 中 value 是业务值、key 是稳定列表键。树模型 `MoldTreeDropdownOption<T>` 另有 children/id/isLeaf。不同树组件对 enabled 的检查并不一致；需强制禁选时应在回调和数据层校验。穿梭列表当前固定 600 dp 宽、列高 800 dp，小窗口使用前应评估布局。
+
+### 表单示例
+
+```kotlin
+import androidx.compose.runtime.*
+import org.muc.ui.textfields.MoldDropdownOption
+import org.muc.ui.textfields.MoldOutlinedAutocompleteTextField
+import org.muc.ui.textfields.MoldOutlinedDropdownTextField
+
+@Composable
+fun DepartmentFields() {
+    val options = remember {
+        listOf(MoldDropdownOption(1, "研发"), MoldDropdownOption(2, "运营"))
+    }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var text by remember { mutableStateOf("") }
+    MoldOutlinedDropdownTextField(
+        options = options,
+        selectedValue = selected,
+        onValueSelected = { selected = it },
+        placeholder = "选择部门",
     )
-    MoldFilledButton(
-        text = "批量提交",
-        size = MoldButtonSize.LARGE,
-        onClick = {
-            FeedbackManager.showToast("已提交 $name / $level", FeedBackType.SUCCESS)
+    MoldOutlinedAutocompleteTextField(
+        value = text,
+        onValueChange = { text = it },
+        suggestions = options,
+        onSuggestionSelected = { id ->
+            selected = id
+            text = options.first { it.value == id }.label
         },
     )
 }
 ```
 
-### 9.3 错误处理：状态视图 + 重试
+自动补全选中建议时只调用 `onSuggestionSelected`，不会自动改写输入文本；示例显式同步文本。
+
+拆分按钮函数包为 `org.muc.ui.splitbuttons`，但模型定义仍位于旧包 `com.adbdeck.core.ui.splitbuttons`：
 
 ```kotlin
-import org.muc.ui.status.*
+import org.muc.ui.splitbuttons.MoldSplitButton
+import com.adbdeck.core.ui.splitbuttons.MoldSplitMenuItem
+import com.adbdeck.core.ui.splitbuttons.MoldSplitButtonSize
+```
+
+`MoldSplitButtonColors` 和 `MoldSplitButtonDefaults` 也在 `com.adbdeck.core.ui.splitbuttons`。
+
+## 反馈和动作
+
+Toast/Snackbar 通过全局 `FeedbackManager` 调用，`MoldTheme` 已提供宿主：
+
+```kotlin
+import org.muc.ui.action.feedback.FeedBackType
+import org.muc.ui.action.feedback.FeedbackManager
+
+FeedbackManager.showToast("保存成功", FeedBackType.SUCCESS)
+FeedbackManager.showSnackbar("已完成", actionLabel = "查看", onAction = { /* 导航 */ })
+```
+
+类型 `PRIMARY/INFO/SUCCESS/ERROR/WARNING`。Toast 默认 2 秒，队列最多 3 条，超出移除最旧项。Snackbar 同时一个，新消息替换旧消息。默认 Banner 的按钮会调用 `onAction` 再关闭 Snackbar。`duration` 参数虽然存在，但默认 `SnackBarHost` 没有调度定时移除；设置 duration 不会自动消失。定时关闭需由业务控制或自定义 `snackbarContent`。
+
+动作系统是 `ActionManager` 接口和 `ActionManagerImpl` 状态实现，**没有撤销栈**。`ActionView(manager)` 必须由应用显式组合；`MoldTheme` 不会自动显示。四种请求为 `ActionRequest<T>`、`ActionRequestDialog<T>`、`ActionRequestTips`、`ActionRequestDialogTips`。请求数据的内容插槽使用 `ActionContentScope<T>` 持有 `data/errorMsg`；确认仅在 data 非空、errorMsg 为空时执行。带数据的动作由业务调用 `onConfirmAction()` 开启 loading，任务结束调用 `onCancelAction()` 关闭；`onCancelAction(closeAction=false)` 只复位运行状态。简单确认可直接用 `ConfirmDialog`。
+
+```kotlin
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.muc.ui.action.Action
+import org.muc.ui.action.ActionManagerImpl
+import org.muc.ui.action.ActionView
+import org.muc.ui.buttons.MoldButtonType
+import org.muc.ui.buttons.MoldFilledButton
 
 @Composable
-fun OrderPage(state: PageState) {
-    when (state) {
-        is Loading -> LoadingView(message = "加载中...")
-        is Empty -> EmptyView(message = "暂无订单")
-        is Error -> ErrorView(message = state.msg, onRetry = { viewModel.retry() })
-        is Data -> OrderList(state.orders)
+fun ConfirmSave(save: suspend () -> Unit) {
+    val manager = remember { ActionManagerImpl() }
+    val scope = rememberCoroutineScope()
+    MoldFilledButton(text = "保存", onClick = {
+        manager.onRequestAction(Action.ActionRequestTips(
+            msg = "确认保存？",
+            type = MoldButtonType.PRIMARY,
+            onConfirmAction = {
+                scope.launch {
+                    try { save() } finally { manager.onCancelAction() }
+                }
+            },
+            content = { Text("提交当前修改") },
+        ))
+    })
+    ActionView(manager)
+}
+```
+
+Tips 分支由 `ActionView` 在点击时设置运行态；业务仍需关闭并处理异常。数据 Action 的 `Action.errorMsg` 字段没有连到 `ActionView` 局部 scope，表单校验要更新插槽收到的 `scope.errorMsg`。Dialog 变体允许返回/外部关闭，busy 关闭保护不如 `MoldAlertDialog` 完整。
+
+## Navigation3
+
+主要 API 位于 `org.muc.ui.navigation`：`rememberNavigationState(startKey, topLevelKeys, serializers)` 创建顶级栈和各顶级页面子栈；`Navigator` 提供 `navigate/goBack/backTo`；`NavigationState.toEntries(entryProvider)` 加入 saveable state 与 ViewModelStore entry decorator；`EntryProviderInstaller/baseEntryProvider/pageEntry` 帮助登记页面。`BaseNavKey` 有 `PageContent()` 和可选 `PageTopBar()`，top bar 不会自动绘制。`defaultDialogMetadata` 与 `rememberListDetailStrategy()` 提供场景配置。
+
+消费项目需启用 Kotlin serialization，并将所有 NavKey 子类加入多态 serializers：
+
+```kotlin
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.modules.SerializersModule
+import kotlinx.serialization.modules.polymorphic
+import kotlinx.serialization.modules.subclass
+import org.muc.ui.buttons.MoldFilledButton
+import org.muc.ui.navigation.LocalNavigator
+import org.muc.ui.navigation.Navigator
+import org.muc.ui.navigation.rememberNavigationState
+import org.muc.ui.navigation.toEntries
+
+@Serializable data object DemoHome : NavKey
+@Serializable data class DemoDetail(val id: String) : NavKey
+
+@Composable
+fun DemoNavigation() {
+    val serializers = remember {
+        SerializersModule {
+            polymorphic(NavKey::class) {
+                subclass(DemoHome::class, DemoHome.serializer())
+                subclass(DemoDetail::class, DemoDetail.serializer())
+            }
+        }
+    }
+    val topKeys = remember { setOf<NavKey>(DemoHome) }
+    val state = rememberNavigationState(DemoHome, topKeys, serializers)
+    val navigator = remember(state) {
+        Navigator(state, { DemoHome }, isLoggedIn = { true })
+    }
+    val provider = entryProvider<NavKey> {
+        entry<DemoHome> {
+            MoldFilledButton(text = "详情", onClick = { navigator.navigate(DemoDetail("42")) })
+        }
+        entry<DemoDetail> { key -> Text("详情 ${key.id}") }
+    }
+    CompositionLocalProvider(LocalNavigator provides navigator) {
+        NavDisplay(entries = state.toEntries(provider), onBack = navigator::goBack)
     }
 }
 ```
 
----
+`topLevelKeys` 应包含 `startKey` 且保持稳定。`LocalNavigator` 必须由业务提供。`navigate` 未登录时将所有目标交给 restricted-key 回调；当前没有每页权限标记。普通目的地按运行时类去重，同类型不同参数实例不会同时留在栈中；`backTo` 也按类匹配。`isTopLevel(key)` 当前实现把 key 和集合直接比较，判断时使用 `key in state.topLevelKeys`。起始页返回时是否退出应用由宿主负责。
 
-## 10. 常见问题 FAQ（至少 5 条）
+## 图片与截图
 
-**Q1：为什么我的组件颜色不对/没有统一风格？**
+`org.muc.ui.image.MoldImage(model)` 用 Coil AsyncImage；`MoldSubImage` 使用 SubcomposeAsyncImage 并显示加载/错误视图。`model` 支持类型由 Coil loader 决定；null 会显示占位。默认 contentScale 是 Fit，可传描述、图标、ColorFilter。可选 `onSeedColor` 在成功后提取主题色并在 IO dispatcher 回调；更新 Compose/UI 状态前切回主线程。主题色缓存当前没有容量限制。网络图片宿主需声明 `android.permission.INTERNET`。
 
-所有 Mold 组件都读取 `MoldTheme` 提供的语义色与排版。请确认组件位于 `MoldTheme { ... }` 内部，且未在外部覆盖 `LocalMoldSemanticColors`。
+截图捕获的是 Compose `GraphicsLayer` 内容，不是系统屏幕或整个窗口：
 
-**Q2：`FeedbackManager.showToast` 之后屏幕上没有出现 Toast？**
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import org.muc.ui.buttons.MoldFilledButton
+import org.muc.ui.snapshot.capture
+import org.muc.ui.snapshot.rememberCaptureController
+import org.muc.ui.snapshot.toBase64
 
-Toast 由 `MoldTheme` 内部的 `ToastHost` 渲染。若你的根布局没有使用 `MoldTheme`，或业务内容覆盖在宿主之上（如全屏 Dialog），Toast 可能不可见。请确保 `MoldTheme` 包裹业务内容，并检查 `toastAlignment` 是否被遮挡。
+@Composable
+fun CaptureCard(onPngBase64: (String) -> Unit) {
+    val controller = rememberCaptureController()
+    Column {
+        Column(Modifier.capture(controller)) { Text("被捕获的内容") }
+        MoldFilledButton(text = "截图", enabled = !controller.isRunning, onClick = {
+            controller.capture { bitmap -> onPngBase64(bitmap.toBase64()) }
+        })
+    }
+}
+```
 
-**Q3：`Navigator.navigate` 没反应 / 被跳去登录页？**
+`capture` 等待下一帧，通过 callback 返回 ImageBitmap；应在目标内容已绘制后调用。可选 `onDrawRecord` 在 capture 绘制时触发。各平台 `encodeToBytes/ toBase64` 均输出 PNG，quality 参数不会改变为 JPEG。相机预览和平台原生表面不保证包含在捕获图层内。控制器没有错误 callback，异常后的运行状态复位也需要设备验证。
 
-`navigate` 内部会先调用 `isLoggedIn()`，返回 `false` 时跳转到 `onNavigateToRestrictedKey` 返回的 key。检查登录态判定与拦截回调。
+## 相机与平台实际能力
 
-**Q4：`MoldDropdownTextField` 为什么泛型选项收不到选中值？**
+公共 API 为 `CameraManager` 与 `createCameraManager()`。在 Compose 中记住 manager，组合 `manager.Preview(modifier)` 完成初始化，再从协程调用拍照/录像；Preview 离开组合时 Android/iOS actual 会 release。Android 宿主自行声明 `CAMERA`、`RECORD_AUDIO` 权限。`RecordButton` 短按拍照、默认 300 ms 长按开始录像、松手停止，默认录制上限 60 秒；它只提供交互回调，不初始化相机。
 
-选项模型是 `MoldDropdownOption<T>(value, label, enabled)`，回调 `onValueSelected: (T) -> Unit` 回调的是 `option.value` 而非 `label`。确认你传入的 `value` 与展示文案分离正确。
+```kotlin
+// Preview 已组合，且平台相机准备好后：
+val photoPath: String? = manager.takePhoto(onFail = { error -> /* 显示 */ })
+manager.startRecording(
+    onFail = { error -> /* 显示 */ },
+    onSuccess = { suspendResultGetter ->
+        // 此参数是挂起的结果读取函数，不是直接给出的路径
+        val videoPath = suspendResultGetter()
+    },
+)
+manager.stopRecording()
+```
 
-**Q5：iOS/桌面端 `CameraManager` 能用吗？**
+| 能力 | Android | Desktop/JVM | iOS |
+| --- | --- | --- | --- |
+| 动态取色 | Android 12+ 系统颜色；较旧版本回退种子色 | 种子色 | 种子色 |
+| 图片解码 / 截图编码 | Coil / Bitmap PNG | Coil / Skia PNG | Coil / Skia PNG |
+| Tooltip | 空实现，**不会调用 content，包裹的内容也不显示** | 悬停延时 500 ms 显示 | 空实现，**不会调用 content，包裹的内容也不显示** |
+| 自动补全滚动条 | 无可视滚动条；列表仍可滚 | 有可视滚动条 | 无可视滚动条；列表仍可滚 |
+| 相机 | CameraX 后置摄像头、拍照、录像 | Preview 空实现，拍照/录像走失败回调 | AVFoundation 预览、拍照、录像 |
+| 拍照结果 | 私有目录 JPG 文件路径 | 失败回调并返回 null | 图片 Base64 字符串，非路径 |
+| 录像结果 | finalize 后由 suspend getter 复制为私有 MP4 路径 | 失败回调 | Documents 下 MOV 路径 |
 
-`CameraManager` 是三平台 expect/actual 实现。iOS 使用原生相机 API，桌面（JVM）实现能力受限（以源码 `CameraManager.jvm.kt` 为准）；拍照/录像类业务建议仅 Android/iOS 使用。 <!-- TODO: 待确认 —— 桌面端相机能力边界请以 CameraManager.jvm.kt 为准 -->
+平台差异和限制：
 
-**Q6：`MoldImage` 和 Coil 什么关系？**
+- Android Preview 当前要求 Camera 和录音两项都授权，即使只拍照也受录音权限影响；首次仅在缺相机权限时请求两项，用户可通过重试再次请求。等待 CameraX 异步绑定完成后再调用。`imageCapture` 未就绪时 `takePhoto` 有协程不恢复路径。录像写入 `DCIM/课堂评价智能体`，版本兼容与 finalize 错误处理并不完整。minSdk 配置不代表每台设备能力均经过验证。
+- iOS 宿主须在 Info.plist 说明相机用途，录音还需要麦克风说明并接入音频输入。当前 iOS 输出配置/校验边界和拍照错误分支有实现缺陷；平台初始化、delegate 生命周期、授权与结果需真机验证，不能把其返回值当路径。
+- 默认构建仅启用 Android；打开 JVM/iOS target 是构建配置选择，不代表已完成跨平台验证。
 
-`MoldImage` 是跨平台封装（expect/actual）：Android 侧基于 Coil 加载网络图，桌面/iOS 侧有各自实现。网络图加载统一走 `coil-network-ktor3`，如遇加载失败检查 URL 与 Coil 配置。
+## 时间与辅助工具
 
----
+时间代码包含两个历史包名，真实 import：
 
-## 11. 版本与变更
+```kotlin
+import com.adbdeck.core.ui.time.TimeRange
+import com.adbdeck.core.ui.time.TimeRangePickerDialog
+import com.adbdeck.core.ui.time.show
+import org.muc.ui.time.DaySchedule
+import org.muc.ui.time.DayScheduleChart
+import org.muc.ui.time.DaySchedulePickerDialog
+import org.muc.ui.time.datetime.DateTimePickerModal
+```
 
-| 版本 | 说明 |
-| --- | --- |
-| `1.1.22` | 当前版本（与 Mold 各模块统一版本号） |
+`TimeRange(startTime,endTime)` 使用 `kotlinx.datetime.LocalTime`，提供序列化、format、intersects。`TimeRangePickerDialog(timeList,onConfirm)` 返回可推断状态值；点击事件中用 `.show(range,index)`，index `-1` 新增，否则由业务按索引替换。内部 state typealias 和 remember 函数不可从其他模块访问。
 
-<!-- TODO: 待确认 —— 仓库中未发现 CHANGELOG，历史版本与变更记录请补充 -->
+```kotlin
+import androidx.compose.runtime.*
+import com.adbdeck.core.ui.time.TimeRange
+import com.adbdeck.core.ui.time.TimeRangePickerDialog
+import com.adbdeck.core.ui.time.show
+import kotlinx.datetime.LocalTime
+import org.muc.ui.buttons.MoldFilledButton
 
----
+@Composable
+fun TimeRanges() {
+    var ranges by remember { mutableStateOf(emptyList<TimeRange>()) }
+    val picker = TimeRangePickerDialog(timeList = ranges, onConfirm = { range, index ->
+        ranges = if (index == -1) ranges + range
+        else ranges.toMutableList().apply { this[index] = range }
+    })
+    MoldFilledButton(text = "新增时段", onClick = {
+        picker.show(TimeRange(LocalTime(9, 0), LocalTime(10, 0)))
+    })
+}
+```
 
-## 12. License
+时段选择分开选择开始/结束，检查顺序及重叠，不支持跨午夜录入。`DaySchedule` 持有时段列表；`DaySchedulePickerDialog` 通过返回的状态对象 `.show(schedule)` 打开，至少需要一段时段才可提交。名称字段仅在 name 非空时显示，长度最多 15。`DayScheduleChart` 显示 24 小时环形视图并支持跨天区间。`org.muc.ui.time.datetime` 提供日期、时间、日期范围、日期时间范围对话框及 `LocalDate.now()/LocalDateTime.now()` 扩展；默认可选日期从今天到 12 个月内，范围结束日期从开始日期次日开始。不同系统时区的毫秒转换应验证。
 
-本项目基于 **MIT License** 发布。
+颜色工具位于 `design` 和 `colorpicker`：颜色调亮/调暗/协调、HSV、HEX 转换、`ColorPickerState`。注意 `design.Color.rand(other)` 实际是协调色函数别名。`CornerLineShape` 可通过 `Modifier.border` 用作扫描框角线。`FullScreenSheet` 设置零系统 Insets，内容需自行处理系统栏安全空间。公共字符串资源当前主要是中文，并非完整多语言实现。
 
-<!-- TODO: 待确认 —— 仓库内暂未包含 LICENSE 文件，发布前请补充 LICENSE 文件并核对版权归属。 -->
+## 已知实现限制与验收
+
+- `TimeRange.contains(value)` 当前没有比较 value 与上界，区间判断请显式写 `value >= startTime && value <= endTime`。时段交集判断对边界相触采用严格重叠（不算冲突），点 contains 又使用闭区间，语义不同。
+- `ColorPicker` 对 initialColor 的 `remember` 未带 key，外部更改不会重置内部状态；HEX 提交重建状态时没有保留 supportAlpha。改变初始输入和 alpha 场景需单独验证。
+- 树下拉内部层级状态对 options 更新不一定重置；`MoldListCheckView` 过滤的 remember key 未包含 sourceList。动态替换选项时应使用稳定数据或由外部 key 重建。
+- 根仓库 shared 示例见 [App.kt](../../shared/src/commonMain/kotlin/org/muc/mold/App.kt) 和 [MainViewModel.kt](../../shared/src/commonMain/kotlin/org/muc/mold/MainViewModel.kt)，包含组件、图片和 ActionView 用法。
+- 本文根据模块 85 个 Kotlin 源文件、字符串资源、Gradle 脚本和各平台 actual 编写；只更新文档，没有改生产源码。接入后验证目标平台编译、状态更新、反馈宿主、导航恢复、截图 PNG、相机权限与生命周期。仓库根 LICENSE 描述 FaceAISDK demo 与第三方 SDK 条款，不能据此推断本 UI 模块及全部依赖共享该许可证。

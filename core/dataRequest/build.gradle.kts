@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
@@ -65,7 +68,7 @@ publishing {
             from(components["kotlin"])
             groupId = libs.versions.groupId.get() + ".Mold"
             artifactId = "dataRequest"
-            version = libs.versions.mold.version.get()
+            version = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
         }
     }
     repositories {

@@ -3,7 +3,6 @@ package org.muc.network.retry
 import io.ktor.serialization.JsonConvertException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -13,6 +12,10 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.withContext
+import org.muc.network.DataFail
+import org.muc.network.DataResult
+import org.muc.network.DataSuccess
 import org.muc.network.status.DataFlowEmpty
 import org.muc.network.status.DataFlowFail
 import org.muc.network.status.DataFlowLoading
@@ -76,7 +79,8 @@ object RetryRequestImpl : RetryRequest {
 }
 
 interface ApiRequest : RetryRequest {
-    fun <T> request(request: suspend () -> T): Flow<T?>
+    suspend fun <T> request(request: suspend () -> T): DataResult<T>
+
     fun <T> reRequest(
         request: suspend () -> T,
     ): Flow<DataFlowResult<T>>
@@ -88,13 +92,21 @@ interface ApiRequest : RetryRequest {
 }
 
 object ApiRequestImpl : ApiRequest, RetryRequest by RetryRequestImpl {
-    override fun <T> request(request: suspend () -> T): Flow<T> =
+    override suspend fun <T> request(request: suspend () -> T): DataResult<T> =
+        withContext(Dispatchers.IO) {
+            try {
+                DataSuccess(request())
+            } catch (error: Throwable) {
+                println("onError:${error.message}")
+                DataFail(error)
+            }
+        }
+
+
+    override fun <T> reRequest(request: suspend () -> T): Flow<DataFlowResult<T>> = refreshableRequest(request = {
         flow { emit(request()) }
             .retry()
             .flowOn(Dispatchers.IO)
-
-    override fun <T> reRequest(request: suspend () -> T): Flow<DataFlowResult<T>> = refreshableRequest(request = {
-        request { request() }
     })
 
     override fun <T, R> reRequest(
@@ -102,7 +114,7 @@ object ApiRequestImpl : ApiRequest, RetryRequest by RetryRequestImpl {
         v2r: suspend T.(Trigger) -> DataFlowResult<R>
     ): Flow<DataFlowResult<R>> =
         refreshableRequest(
-            request = { request { request() } },
+            request = { flow { emit(request()) }.retry().flowOn(Dispatchers.IO) },
             v2r = v2r
         )
 }
