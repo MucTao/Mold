@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,7 +54,7 @@ fun BoxScope.DraggableContent(
 
         // 自动吸附定时器（拖拽时自动取消，拖拽结束重新计时）
         LaunchedEffect(isDragging, snapToEdgeTime) {
-            if (!isDragging && snapToEdgeTime.inWholeMilliseconds >= 0) {
+            if (!isDragging && snapToEdgeTime != Duration.ZERO) {
                 if (iconSize != IntSize.Zero && rootSize.width > 0) {
                     delay(snapToEdgeTime)
                     val pos = position ?: return@LaunchedEffect
@@ -66,11 +67,14 @@ fun BoxScope.DraggableContent(
             }
         }
 
+        // alpha 占位：位置未初始化时仍组合（保留测量与 onGloballyPositioned），但不可见
+        val currentPosition = position
         Box(
             modifier = Modifier
+                .alpha(if (currentPosition != null) 1f else 0f)
                 .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
                 .offset {
-                    position ?: IntOffset.Zero
+                    currentPosition ?: IntOffset.Zero
                 }
                 .onGloballyPositioned { coordinates ->
                     val newSize = coordinates.size

@@ -37,7 +37,7 @@ object FeedbackManager {
     val snackbar: SnackbarData? get() = _snackbar.value
 
     fun showToast(message: String, type: FeedBackType = FeedBackType.INFO, duration: Duration = 2.seconds) {
-        if (toasts.size >= 3) toasts.removeFirst()
+        if (toasts.size >= 3) toasts.removeAt(0)
         toasts.add(ToastData(message, type, duration))
     }
 
