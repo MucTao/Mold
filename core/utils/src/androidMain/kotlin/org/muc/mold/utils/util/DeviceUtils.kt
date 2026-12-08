@@ -21,7 +21,11 @@ import android.util.Base64
 import androidx.annotation.RequiresPermission
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -30,6 +34,7 @@ import java.net.NetworkInterface
 import java.nio.ByteBuffer
 import java.util.Enumeration
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.Volatile
 
 
@@ -110,19 +115,27 @@ object DeviceUtils {
      *
      * @return the serial of device
      */
-    @get:RequiresPermission(allOf = [READ_PHONE_STATE, "android.permission.READ_PRIVILEGED_PHONE_STATE"])
-    @get:SuppressLint("HardwareIds")
-    val serial: Result<String>
-        get() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                val id: String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Build.getSerial() else Build.SERIAL
-                if ("unknown" == id) Result.success("")
-                return Result.success(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Build.getSerial() else Build.SERIAL)
-            }
-            return runCatching { Build.getSerial() }
-        }
+    private val serialCache = AtomicReference<String?>(null)
 
-    val snProvider: () -> String = { serial.getOrDefault("") }
+    @RequiresPermission(
+        allOf = [READ_PHONE_STATE, "android.permission.READ_PRIVILEGED_PHONE_STATE"]
+    )
+    @SuppressLint("HardwareIds")
+    suspend fun getSerial(): String = serialCache.get() ?: withContext(Dispatchers.IO) {
+        serialCache.get() ?: runCatching {
+            val id = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Build.getSerial()
+            } else {
+                Build.SERIAL
+            }
+            if (id == "unknown") readSerialFromShell() else id
+        }.getOrElse { readSerialFromShell() }
+            .also { serialCache.compareAndSet(null, it) }
+    }
+
+    private suspend fun readSerialFromShell(): String =
+        ShellUtils.exec("getprop ro.serialno", isDeviceRooted)
+            .getOrNull()?.stdout?.trim().orEmpty()
 
     @get:RequiresPermission(allOf = [ACCESS_WIFI_STATE, CHANGE_WIFI_STATE])
     val macAddress: String
@@ -438,73 +451,64 @@ object DeviceUtils {
                 0,
             ) > 0
 
+    private val udidMutex = Mutex()
 
     @Volatile
-    private lateinit var udid: String
-
-    val uniqueDeviceId: String
-        /**
-         * Return the unique device id.
-         * <pre>{1}{UUID(macAddress)}</pre>
-         * <pre>{2}{UUID(androidId )}</pre>
-         * <pre>{3}{UUID(serial )}</pre>
-         * <pre>{9}{UUID(random    )}</pre>
-         *
-         * @return the unique device id
-         */
-        get() = getUniqueDeviceId("", false)
+    private var udid: String? = null
 
 
     /**
-     * Return the unique device id.
-     * <pre>android 10 deprecated {prefix}{1}{UUID(macAddress)}</pre>
-     * <pre>{prefix}{2}{UUID(androidId )}</pre>
-     * <pre>{prefix}{3}{UUID(serial )}</pre>
-     * <pre>{prefix}{9}{UUID(random    )}</pre>
+     *  返回唯一的设备id。
+     *  <pre>android 10已弃用｛prefix｝｛1｝｛UUID（macAddress）｝</pre>
+     *  <pre>{前缀}{2}{UUID（androidId）}</pre>
+     *  <pre>{前缀}{3}{UUID（串行）}</pre>
+     *  <pre>{前缀}{9}{UUID（随机）}</pre>
      *
-     * @param prefix The prefix of the unique device id.
-     * @param useCache True to use cache, false otherwise.
-     * @return the unique device id
+     *  @param prefix   唯一设备id的前缀。
+     *  @param useCache 使用缓存为True，否则为false。
+     *  @返回唯一的设备id
      */
-    fun getUniqueDeviceId(
+    @RequiresPermission(
+        allOf = [READ_PHONE_STATE, "android.permission.READ_PRIVILEGED_PHONE_STATE"]
+    )
+    suspend fun getUniqueDeviceId(
         prefix: String = "",
         useCache: Boolean = true,
+        useSerial: Boolean = true,
     ): String {
-        if (!useCache) {
-            return getUniqueDeviceIdReal(prefix)
-        }
-        if (::udid.isInitialized.not()) {
-            synchronized(DeviceUtils::class.java) {
-                if (::udid.isInitialized.not()) {
-                    val id: String? = Utils.sp.getString(KEY_UDID, null)
-                    if (id != null) {
-                        udid = id
-                        return udid
-                    }
-                    return getUniqueDeviceIdReal(prefix)
-                }
+        if (!useCache) return getUniqueDeviceIdReal(prefix, useSerial)
+
+        udid?.let { return it }
+
+        return udidMutex.withLock {
+            // double-check，锁内再次检查
+            udid?.let { return@withLock it }
+
+            val cached = Utils.sp.getString(KEY_UDID, null)
+            if (cached != null) {
+                udid = cached
+                return@withLock cached
             }
+            // 挂起点在 withLock 内是安全的：Mutex 支持挂起
+            getUniqueDeviceIdReal(prefix, useSerial).also { udid = it }
         }
-        return udid
     }
 
-    private fun getUniqueDeviceIdReal(prefix: String?): String = runCatching {
-        val serial = snProvider()
-        if (serial.isNotEmpty()) {
-            saveUdid(prefix + 3, serial)
-        } else {
+    @RequiresPermission(
+        allOf = [READ_PHONE_STATE, "android.permission.READ_PRIVILEGED_PHONE_STATE"]
+    )
+    private suspend fun getUniqueDeviceIdReal(prefix: String?, useSerial: Boolean = true): String = runCatching {
+        val source = if (useSerial) getSerial().takeIf { it.isNotEmpty() }?.let { "" to it } else null
+        source ?: run {
             val androidId = androidID
-            if (androidId.isNotEmpty()) {
-                saveUdid(prefix + 2, androidId)
-            } else {
-                val mac = macAddress
-                if (mac.isNotEmpty() && mac != "02:00:00:00:00:00") {
-                    saveUdid(prefix + 1, mac)
-                } else
-                    saveUdid(prefix + 9, "")
-            }
+            if (androidId.isNotEmpty()) return@run prefix + 2 to androidId
+            val mac = macAddress
+            if (mac.isNotEmpty() && mac != "02:00:00:00:00:00") return@run prefix + 1 to mac
+            prefix + 9 to ""
         }
-    }.getOrDefault(saveUdid(prefix + 9, ""))
+    }.getOrElse {
+        prefix + 9 to ""
+    }.let { (tag, value) -> saveUdid(tag, value, useSerial) }
 
     @RequiresPermission(allOf = [ACCESS_WIFI_STATE, INTERNET, CHANGE_WIFI_STATE])
     fun isSameDevice(uniqueDeviceId: String): Boolean {
@@ -517,23 +521,21 @@ object DeviceUtils {
         val type = uniqueDeviceId.substring(st, st + 1)
         if (type.startsWith("1")) {
             val macAddress = macAddress
-            return if (macAddress.isEmpty()) false else uniqueDeviceId.substring(st + 1) == getUdid("", macAddress)
+            return macAddress.isNotEmpty() && uniqueDeviceId.substring(st + 1) == getUdid("", macAddress)
         } else if (type.startsWith("2")) {
             val androidId = androidID
-            return if (androidId.isEmpty()) false else uniqueDeviceId.substring(st + 1) == getUdid("", androidId)
-        } else if (type.startsWith("3")) {
-            val serial = snProvider()
-            return if (serial.isEmpty()) false else uniqueDeviceId.substring(st + 1) == getUdid("", serial)
+            return androidId.isNotEmpty() && uniqueDeviceId.substring(st + 1) == getUdid("", androidId)
+        } else {
+            val serial = runBlocking { ShellUtils.exec("getprop ro.serialno") }.getOrNull()?.stdout
+            return !serial.isNullOrEmpty() && uniqueDeviceId == serial
         }
-        return false
     }
 
-    private fun saveUdid(prefix: String, id: String): String {
-        udid = getUdid(prefix, id)
+    private fun saveUdid(prefix: String, id: String, useSerial: Boolean = true) = (if (useSerial) id else getUdid(prefix, id)).also {
+        udid = it
         Utils.sp.edit {
-            putString(KEY_UDID, udid)
+            putString(KEY_UDID, it)
         }
-        return udid
     }
 
     private fun getUdid(prefix: String, id: String): String {
