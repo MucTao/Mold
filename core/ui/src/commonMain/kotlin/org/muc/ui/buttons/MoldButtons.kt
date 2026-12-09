@@ -467,11 +467,12 @@ private fun resolveButtonColors(
  */
 @Composable
 private fun buttonTextStyle(size: MoldButtonSize): TextStyle {
-    return when (size) {
-        MoldButtonSize.XLARGE -> MaterialTheme.typography.titleLarge // 大尺寸
-        MoldButtonSize.LARGE -> MaterialTheme.typography.labelLarge // 大尺寸
-        MoldButtonSize.MEDIUM -> MaterialTheme.typography.labelMedium // 中尺寸
-        MoldButtonSize.SMALL -> MaterialTheme.typography.labelSmall // 小尺寸
-        MoldButtonSize.XSMALL -> MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp) // 超小尺寸
+    val presetStyle = when {
+        size.height >= MoldButtonSize.XLARGE.height -> MaterialTheme.typography.titleLarge
+        size.height >= MoldButtonSize.LARGE.height -> MaterialTheme.typography.labelLarge
+        size.height >= MoldButtonSize.MEDIUM.height -> MaterialTheme.typography.labelMedium
+        size.height >= MoldButtonSize.SMALL.height -> MaterialTheme.typography.labelSmall
+        else -> MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
     }
+    return presetStyle.merge(size.textStyle)
 }

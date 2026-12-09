@@ -84,7 +84,7 @@ fun MoldDemo() {
 
 `MoldTheme` 用全屏 `Surface` 包裹页面，并自动挂载 Toast 和 Snackbar 宿主。参数默认是 `seedColor=MoldBlue`、`isDynamic=null`、`isDarkTheme=isSystemInDarkTheme()`；只有显式设 `isDynamic=true` 才尝试平台动态取色。Android 12+ 使用系统动态色，其余 Android、JVM 和 iOS 回退到 MaterialKolor 种子色方案。
 
-主题公开读取入口是 `MoldTheme.colorScheme`、`typography`、`shapes`、`semanticColors`、`windowWidthType`；没有 `MoldTheme.colors`。语义色字段为 `info/success/warning/error`。窗口类型为 `COMPACT(1)`、`MEDIUM(2)`、`EXPANDED(3)`，括号值是 `col`，只提供窗口分类，不自动切换布局。圆角 `MoldCornerRadius` 取值为 `NONE(0dp)`、`XSMALL(4dp)`、`SMALL(6dp)`、`MEDIUM(10dp)`、`LARGE(14dp)`、`XLARGE(18dp)`、`CIRCLE`。`Dimensions` 提供 4/8/12/16/24/32 dp 间距及 16/20/24/48 dp 图标尺寸。
+主题公开读取入口是 `MoldTheme.colorScheme`、`typography`、`shapes`、`semanticColors`、`windowWidthType`；没有 `MoldTheme.colors`。语义色字段为 `info/success/warning/error`。窗口类型为 `COMPACT(1)`、`MEDIUM(2)`、`EXPANDED(3)`，括号值是 `col`，只提供窗口分类，不自动切换布局。圆角 `MoldCornerRadius` 为 data class，默认 `MEDIUM(10dp)`，预设 `NONE(0dp)`、`XSMALL(4dp)`、`SMALL(6dp)`、`MEDIUM(10dp)`、`LARGE(14dp)`、`XLARGE(18dp)`、`CIRCLE` 可直接引用，也可构造任意圆角。`Dimensions` 提供 4/8/12/16/24/32 dp 间距及 16/20/24/48 dp 图标尺寸。
 
 ## 组件索引与状态
 
@@ -92,7 +92,7 @@ fun MoldDemo() {
 
 | 包 | 入口和用途 | 状态 / 模型 |
 | --- | --- | --- |
-| `buttons` | `Mold{Filled,Outlined,Plain}Button`；文本、图标、RowScope 内容重载 | `MoldButtonType`: `NEUTRAL/DANGER/SUCCESS/NORMAL/PRIMARY`；`MoldButtonSize`: `XLARGE/LARGE/MEDIUM/SMALL/XSMALL` |
+| `buttons` | `Mold{Filled,Outlined,Plain}Button`；文本、图标、RowScope 内容重载 | `MoldButtonType`: `NEUTRAL/DANGER/SUCCESS/NORMAL/PRIMARY`；`MoldButtonSize` 为 data class，默认 `MEDIUM`，预设 `XLARGE/LARGE/MEDIUM/SMALL/XSMALL` 可直接引用，也可构造任意尺寸 |
 | `textfields` | `Mold{Filled,Outlined,Plain}TextField`；输入、只读、键盘、转换、图标、辅助文本 | 调用方持有 `value`；类型 `NORMAL/PRIMARY/NEUTRAL/DANGER/SUCCESS`；尺寸 `LARGE/MEDIUM/SMALL/XSMALL` |
 | `textfields` | `Mold{Filled,Outlined,Plain}DropdownTextField` | `MoldDropdownOption<T>` 列表、选中值及 `onValueSelected` |
 | `textfields` | `Mold{Filled,Outlined,Plain}AutocompleteTextField` | 可编辑文本、建议、选中回调；按 label 忽略大小写包含匹配，默认最多 20 条、菜单最大 280 dp |

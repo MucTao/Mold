@@ -6,7 +6,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -17,11 +18,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun FullScreenSheet(
     onDismiss: () -> Unit,
+    confirmValueChange: (SheetValue) -> Boolean = { true },
     content: @Composable () -> Unit
 ) {
     // 1. 关键：创建状态并跳过半展开，直接全屏
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true // 强制全屏，无中间态
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),// 强制全屏，无中间态
+        confirmValueChange = confirmValueChange
     )
     val scope = rememberCoroutineScope()
 

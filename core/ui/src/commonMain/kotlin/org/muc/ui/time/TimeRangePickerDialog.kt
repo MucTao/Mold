@@ -1,4 +1,4 @@
-package com.adbdeck.core.ui.time
+package org.muc.ui.time
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

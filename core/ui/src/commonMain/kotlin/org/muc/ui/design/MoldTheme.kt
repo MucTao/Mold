@@ -2,12 +2,12 @@ package org.muc.ui.design
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.materialkolor.rememberDynamicColorScheme
 import org.muc.ui.action.feedback.SnackBar
 import org.muc.ui.action.feedback.SnackBarHost
@@ -46,7 +48,6 @@ expect fun dynamicColor(darkTheme: Boolean): ColorScheme?
  *                    默认读取系统设置。
  * @param content     应用主题的内容。
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MoldTheme(
     seedColor: Color = MoldBlue,
@@ -88,13 +89,14 @@ fun MoldTheme(
  * 使用自定义颜色、排版和圆角包装 [MaterialTheme]。
  *
  * @param colorTheme 主题色。
+ * @param designWidth 设计图的宽度。
  * @param content     应用主题的内容。
  */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun MoldTheme(
     colorTheme: ColorScheme,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
+    designWidth: Float = 1920f,
     toastAlignment: Alignment = BiasAlignment(0f, .7f),
     toastContent: @Composable (ToastData) -> Unit = { ToastItem(it) },
     snackbarAlignment: Alignment = Alignment.BottomEnd,
@@ -103,20 +105,24 @@ fun MoldTheme(
 ) {
     val semanticColors = if (isDarkTheme) DarkMoldSemanticColors else LightMoldSemanticColors
     val windowAdaptiveInfo = currentWindowAdaptiveInfoV2()
-    CompositionLocalProvider(
-        LocalMoldSemanticColors provides semanticColors,
-        LocalWindowWidthType provides windowAdaptiveInfo.windowSizeClass.windowWidthType(),
-    ) {
-        MaterialTheme(
-            colorScheme = colorTheme,
-            typography = MoldTypography,
-            shapes = MoldDeckShapes,
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val scale = (constraints.maxWidth / designWidth).coerceAtLeast(.1f)
+        CompositionLocalProvider(
+            LocalDensity provides Density(scale, 1f),
+            LocalMoldSemanticColors provides semanticColors,
+            LocalWindowWidthType provides windowAdaptiveInfo.windowSizeClass.windowWidthType(),
         ) {
-            Surface(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxSize()) {
-                    content()
-                    ToastHost(contentAlignment = toastAlignment, content = toastContent)
-                    SnackBarHost(contentAlignment = snackbarAlignment, content = snackbarContent)
+            MaterialTheme(
+                colorScheme = colorTheme,
+                typography = MoldTypography,
+                shapes = MoldDeckShapes,
+            ) {
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
+                        content()
+                        ToastHost(contentAlignment = toastAlignment, content = toastContent)
+                        SnackBarHost(contentAlignment = snackbarAlignment, content = snackbarContent)
+                    }
                 }
             }
         }

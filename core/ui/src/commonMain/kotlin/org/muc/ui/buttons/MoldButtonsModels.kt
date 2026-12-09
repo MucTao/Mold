@@ -2,6 +2,7 @@ package org.muc.ui.buttons
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -27,64 +28,64 @@ enum class MoldButtonType {
  * 按钮尺寸。
  *
  * 尺寸与 `segmented/split` 组件的高度同步。
+ *
+ * @param height 按钮高度。
+ * @param minWidth 按钮最小宽度。
+ * @param horizontalPadding 内容左右内边距。
+ * @param iconSize 图标尺寸。
+ * @param loaderSize 加载指示器尺寸。
+ * @param contentSpacing 图标与文本间距。
+ * @param textStyle 文本样式，默认按 [height] 匹配预设样式。
  */
-enum class MoldButtonSize(
-    val height: Dp,
-    val minWidth: Dp,
-    val horizontalPadding: Dp,
-    val iconSize: Dp,
-    val loaderSize: Dp,
-    val contentSpacing: Dp,
+@Immutable
+data class MoldButtonSize(
+    val height: Dp = 34.dp,
+    val minWidth: Dp = 68.dp,
+    val horizontalPadding: Dp = 12.dp,
+    val iconSize: Dp = 16.dp,
+    val loaderSize: Dp = 14.dp,
+    val contentSpacing: Dp = 6.dp,
+    val textStyle: TextStyle = TextStyle.Default,
 ) {
-
-    XLARGE(
-        height = 48.dp,
-        minWidth = 100.dp,
-        horizontalPadding = 16.dp,
-        iconSize = 22.dp,
-        loaderSize = 20.dp,
-        contentSpacing = 10.dp,
-    ),
-
-    /** 大尺寸。 */
-    LARGE(
-        height = 40.dp,
-        minWidth = 80.dp,
-        horizontalPadding = 14.dp,
-        iconSize = 18.dp,
-        loaderSize = 16.dp,
-        contentSpacing = 8.dp,
-    ),
-
-    /** 中尺寸。 */
-    MEDIUM(
-        height = 34.dp,
-        minWidth = 68.dp,
-        horizontalPadding = 12.dp,
-        iconSize = 16.dp,
-        loaderSize = 14.dp,
-        contentSpacing = 6.dp,
-    ),
-
-    /** 小尺寸。 */
-    SMALL(
-        height = 30.dp,
-        minWidth = 56.dp,
-        horizontalPadding = 10.dp,
-        iconSize = 14.dp,
-        loaderSize = 12.dp,
-        contentSpacing = 6.dp,
-    ),
-
-    /** 超小尺寸。 */
-    XSMALL(
-        height = 26.dp,
-        minWidth = 44.dp,
-        horizontalPadding = 8.dp,
-        iconSize = 12.dp,
-        loaderSize = 10.dp,
-        contentSpacing = 4.dp,
-    ),
+    companion object {
+        val XLARGE = MoldButtonSize(
+            height = 48.dp,
+            minWidth = 100.dp,
+            horizontalPadding = 16.dp,
+            iconSize = 22.dp,
+            loaderSize = 20.dp,
+            contentSpacing = 10.dp,
+        )
+        /** 大尺寸。 */
+        val LARGE = MoldButtonSize(
+            height = 40.dp,
+            minWidth = 80.dp,
+            horizontalPadding = 14.dp,
+            iconSize = 18.dp,
+            loaderSize = 16.dp,
+            contentSpacing = 8.dp,
+        )
+        /** 中尺寸。 */
+        val MEDIUM = MoldButtonSize()
+        /** 小尺寸。 */
+        val SMALL = MoldButtonSize(
+            height = 30.dp,
+            minWidth = 56.dp,
+            horizontalPadding = 10.dp,
+            iconSize = 14.dp,
+            loaderSize = 12.dp,
+            contentSpacing = 6.dp,
+        )
+        /** 超小尺寸。 */
+        val XSMALL = MoldButtonSize(
+            height = 26.dp,
+            minWidth = 44.dp,
+            horizontalPadding = 8.dp,
+            iconSize = 12.dp,
+            loaderSize = 10.dp,
+            contentSpacing = 4.dp,
+        )
+    }
 }
 
 internal enum class MoldButtonStyle {
