@@ -8,6 +8,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Typography
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -97,6 +98,8 @@ fun MoldTheme(
     colorTheme: ColorScheme,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
     designWidth: Float = 1920f,
+    shapes: Shapes = MoldDeckShapes,
+    typography: Typography = MoldTypography,
     toastAlignment: Alignment = BiasAlignment(0f, .7f),
     toastContent: @Composable (ToastData) -> Unit = { ToastItem(it) },
     snackbarAlignment: Alignment = Alignment.BottomEnd,
@@ -114,8 +117,8 @@ fun MoldTheme(
         ) {
             MaterialTheme(
                 colorScheme = colorTheme,
-                typography = MoldTypography,
-                shapes = MoldDeckShapes,
+                typography = typography,
+                shapes = shapes,
             ) {
                 Surface(Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
