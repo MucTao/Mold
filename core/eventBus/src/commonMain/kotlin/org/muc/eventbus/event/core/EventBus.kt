@@ -6,7 +6,6 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -32,6 +31,7 @@ class EventBus {
     companion object {
         private const val BUFFER_SIZE = 1024
         private const val MAX_CACHE_PER_TYPE = 5
+        val default by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { EventBus() }
     }
 
     // 优先级调度器（提供默认值，可通过 init() 覆盖）

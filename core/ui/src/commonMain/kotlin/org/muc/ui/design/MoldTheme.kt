@@ -54,6 +54,8 @@ fun MoldTheme(
     seedColor: Color = MoldBlue,
     isDynamic: Boolean? = null,
     isDarkTheme: Boolean = isSystemInDarkTheme(),
+    shapes: Shapes = MoldDeckShapes,
+    typography: Typography = MoldTypography,
     toastAlignment: Alignment = BiasAlignment(0f, .7f),
     toastContent: @Composable (ToastData) -> Unit = { ToastItem(it) },
     snackbarAlignment: Alignment = Alignment.BottomEnd,
@@ -69,8 +71,8 @@ fun MoldTheme(
     ) {
         MaterialTheme(
             colorScheme = dynamicColor ?: rememberDynamicColorScheme(seedColor = seedColor, isDark = isDarkTheme),
-            typography = MoldTypography,
-            shapes = MoldDeckShapes,
+            typography = typography,
+            shapes = shapes,
         ) {
             Surface(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
